@@ -2,11 +2,12 @@
 
 > **Independent Journalism, Rigorous Analysis, and High-Impact Stories from Northern Nigeria and the Sahel.**
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.4.3-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.0.0-blue?style=for-the-badge&logo=react)](https://react.dev/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.3.0-blue?style=for-the-badge&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.0-38bdf8?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Firebase](https://img.shields.io/badge/Firebase-v11.x-ffca28?style=for-the-badge&logo=firebase)](https://firebase.google.com/)
+[![Firebase](https://img.shields.io/badge/Firebase-v13.x-ffca28?style=for-the-badge&logo=firebase)](https://firebase.google.com/)
+[![Cloudinary](https://img.shields.io/badge/Cloudinary-CDN-3448C5?style=for-the-badge&logo=cloudinary)](https://cloudinary.com/)
 [![License](https://img.shields.io/badge/License-Proprietary-red?style=for-the-badge)](#license)
 
 ---
@@ -56,17 +57,16 @@ Built on **Next.js 16 (App Router)** with **Turbopack**, **React 19**, and **Tai
 - **Visual Taxonomy Grid**: Categorical desk tiles with story counters linking into detailed desk feeds.
 - **The Zango Experience**: Immersive multimedia hub featuring audio podcasts and cinematic visual dispatches.
 
-### 2. Dual Dashboards
-- **Chief Editor CMS (`/dashboard/admin`)**:
-  - Live editorial KPI metrics (Total Articles, Newsletter Subscribers, Monthly Reads, Active Desks).
-  - Story management table with instant publish/delete controls.
-  - Interactive story publishing modal with category tagger, image upload selector, and excerpt generator.
-  - Subscriber roster with one-click **Export to CSV**.
-  - Real-time Firebase connection health indicator.
+### 2. Role-Based Newsroom Dashboards (`/login`)
+Protected by signed `HttpOnly` session cookies (`src/lib/auth-session.ts`) and Next.js proxy middleware (`src/proxy.ts`), with support for Bureau credentials and Google Sign-In:
+- **Admin / Chief Editor CMS (`/dashboard/admin`)**:
+  - Live editorial KPI metrics (Total Articles, Newsletter Subscribers, Views, Pending Submissions).
+  - Story management table with instant publish/flag/delete controls, editorial desk management, and TipTap rich-text composer.
+  - Staff roster management, password resets, merchant approvals, and subscriber roster with CSV export.
+- **Managing Editor Desk (`/dashboard/editor`)**:
+  - Submission review queue (approve, request revisions with feedback notes, or reject) and article publishing controls.
 - **Writer / Contributor Studio (`/dashboard/author`)**:
-  - Author performance metrics (Total Bylines, Total Reads, Average Read Time, Desk Affiliation).
-  - Longform draft composer with **live word counter** and **estimated read time calculator**.
-  - Article status tracker (Published, Under Editorial Review, Draft).
+  - Author performance metrics, TipTap longform draft composer with **live word counter** and **estimated read time calculator**, and submission status tracker (`pending`, `needs_revision`, `approved`, `rejected`).
 
 ### 3. Dynamic Taxonomy & Routes
 - **[`/category/[slug]`](src/app/category/[slug]/page.tsx)**: Dynamic topic feeds for 10 news desks (*News, Business, Technology, Opinion, Lifestyle, Sports, Features, Politics, Entertainment, Health, Education*) with sub-filter chips.
@@ -130,19 +130,22 @@ Returns all primary landing page sections in a single atomic payload to prevent 
 ### Interactive Endpoints
 - **`POST /api/newsletter`**: Validates email and persists subscriptions.
 - **`POST /api/comments`**: Validates and appends reader perspectives to specific articles.
-- **`POST /api/articles`**: Handles programmatic dispatch publishing from the CMS.
+- **`POST /api/upload`**: Authenticated media upload endpoint using **Cloudinary** as primary CDN storage (with Firebase Storage and local fallback).
+- **`POST /api/articles`**: Authenticated dispatch publishing from the CMS.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Framework**: [Next.js 16.4.3](https://nextjs.org/) (App Router, Turbopack, Partial Prerendering)
-- **Library**: [React 19](https://react.dev/)
+- **Framework**: [Next.js 16.4.6](https://nextjs.org/) (App Router, Turbopack)
+- **Library**: [React 19.3](https://react.dev/)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
+- **Rich Text Editor**: [TipTap](https://tiptap.dev/)
 - **Typography**: [Geist](https://vercel.com/font) via `next/font`
 - **Icons**: [Lucide React](https://lucide.dev/) + Custom Brand SVGs
-- **Persistence**: [Firebase SDK v11](https://firebase.google.com/) (Cloud Firestore) with graceful in-memory fallback
-- **Runtime**: Node.js v20+ / v22 LTS
+- **Media CDN**: [Cloudinary](https://cloudinary.com/) (`cloudinary` SDK v2)
+- **Persistence**: [Firebase v13](https://firebase.google.com/) + zero-dependency Firestore REST v1 Service Account client (`src/lib/firebase/admin.ts`)
+- **Runtime**: Node.js v20+ / v24 LTS
 
 ---
 
@@ -168,8 +171,10 @@ TheZango/
 │   │   ├── category/[slug]/       # Dynamic news desk feeds
 │   │   ├── categories/            # 10-desk taxonomy directory
 │   │   ├── dashboard/
-│   │   │   ├── admin/             # Chief Editor CMS
+│   │   │   ├── admin/             # Admin / Chief Editor CMS
+│   │   │   ├── editor/            # Managing Editor review desk
 │   │   │   └── author/            # Writer / Contributor Studio
+│   │   ├── login/                 # Bureau credential & Google Sign-In portal
 │   │   ├── trending/              # Real-time velocity ranking feed
 │   │   ├── search/                # Client-side instant search
 │   │   ├── scope/                 # Zango Scope multimedia hub
@@ -193,11 +198,17 @@ TheZango/
 │   │   ├── social-icons.tsx       # Dedicated SVG brand icons
 │   │   └── footer.tsx             # Multi-column footer & quick links
 │   ├── data/
-│   │   └── mock-articles.ts       # Complete article catalog, authors & desks
+│   │   ├── live-wordpress-articles.json # Migrated article catalog (Cloudinary media)
+│   │   └── mock-articles.ts       # Fallback article catalog, authors & desks
 │   ├── lib/
+│   │   ├── auth-session.ts        # HMAC-SHA256 signed HttpOnly session helpers
+│   │   ├── cloudinary.ts          # Cloudinary SDK v2 configuration
 │   │   └── firebase/
-│   │       ├── config.ts          # Resilient Firebase client initialization
-│   │       └── db.ts              # Firestore CRUD & in-memory fallbacks
+│   │       ├── admin.ts           # Zero-dependency Service Account OAuth2 + Firestore REST client
+│   │       ├── admin-db.ts        # Server-side Firestore CRUD & resilient fallbacks
+│   │       ├── config.ts          # Firebase client initialization (Auth)
+│   │       └── db.ts              # Client/in-memory fallback store
+│   ├── proxy.ts                   # Next.js 16 route protection middleware
 │   └── types/
 │       └── index.ts               # Core TypeScript interfaces (Article, Author, Category, etc.)
 ├── .env.example                   # Environment configuration template
@@ -226,14 +237,31 @@ The platform functions out-of-the-box using built-in mock stores. To connect liv
 ```bash
 cp .env.example .env.local
 ```
-Fill in your Firebase project credentials in `.env.local`:
+Fill in your Firebase, Session, and Cloudinary credentials in `.env.local`:
 ```env
+# Public Site URL
+NEXT_PUBLIC_SITE_URL=https://thezango.com
+
+# Firebase Client SDK (for Google Sign-In)
 NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key_here
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.appspot.com
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.firebasestorage.app
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
+
+# Firebase Service Account (Server-side Firestore REST client)
+FIREBASE_PROJECT_ID=your_project_id
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxx@your_project_id.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+
+# Session Signing Secret
+AUTH_SESSION_SECRET=your_random_64_char_hex_secret
+
+# Cloudinary Media CDN (Primary upload storage)
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 ```
 
 ### Running the Development Server
@@ -252,12 +280,12 @@ npm run start
 
 ---
 
-## 🔒 Firebase Persistence Architecture
+## 🔒 Firebase Persistence & Security Architecture
 
-The platform uses a **resilient hybrid data layer** in [`src/lib/firebase/db.ts`](src/lib/firebase/db.ts):
-- When valid Firebase environment credentials are provided, all operations (`getArticles`, `createArticle`, `deleteArticle`, `getSubscribers`, `addSubscriber`) read and write directly to Firestore.
-- When credentials are absent (e.g. local offline development or CI test environments), the system automatically falls back to an internal memory store pre-seeded from [`src/data/mock-articles.ts`](src/data/mock-articles.ts).
-- The Chief Editor CMS displays a real-time badge indicating whether the platform is operating in **Live Firebase** or **Local Memory** mode.
+The platform uses a **server-side zero-dependency Firestore REST client** ([`src/lib/firebase/admin.ts`](src/lib/firebase/admin.ts) & [`src/lib/firebase/admin-db.ts`](src/lib/firebase/admin-db.ts)):
+- Server components and API routes authenticate using Service Account OAuth2 JWTs (`FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`) with `fetchWithRetry` resilience, allowing Firestore Security Rules to remain locked down against direct unauthenticated client writes.
+- All privileged `/api/admin/*`, `/api/editor/*`, `/api/writer/*`, `/api/upload`, and article mutation routes enforce role checks via `requireAuth()` and signed `HttpOnly` session cookies.
+- When Firebase credentials are absent (e.g., local offline development or CI), the system automatically falls back to [`src/lib/firebase/db.ts`](src/lib/firebase/db.ts) and [`src/data/live-wordpress-articles.json`](src/data/live-wordpress-articles.json).
 
 ---
 
