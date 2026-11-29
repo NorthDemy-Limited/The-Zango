@@ -75,31 +75,7 @@ export async function POST(request: Request) {
     const uniqueFileName = `${Date.now()}-${sanitizedBase}${ext}`;
     const storagePath = `articles/${year}/${month}/${uniqueFileName}`;
 
-    // 1. Primary: Firebase Storage
-    if (storage) {
-      try {
-        const storageRef = ref(storage, storagePath);
-        const uint8 = new Uint8Array(arrayBuffer);
-        const snapshot = await uploadBytes(storageRef, uint8, { contentType: mimeType });
-        const downloadUrl = await getDownloadURL(snapshot.ref);
-
-        return NextResponse.json({
-          success: true,
-          url: downloadUrl,
-          provider: "firebase-storage",
-          path: storagePath,
-          size: file.size,
-          mimeType,
-        });
-      } catch (storageErr) {
-        console.warn(
-          "Notice: Firebase Storage upload fallback (bucket may require console activation):",
-          storageErr
-        );
-      }
-    }
-
-    // 2. Secondary: Cloudinary CDN if configured
+    // 1. Primary: Cloudinary CDN if configured
     if (isCloudinaryConfigured) {
       try {
         const uploadResult = await new Promise<Record<string, unknown>>((resolve, reject) => {
@@ -128,6 +104,30 @@ export async function POST(request: Request) {
         });
       } catch (cloudErr) {
         console.warn("Cloudinary upload fallback:", cloudErr);
+      }
+    }
+
+    // 2. Secondary: Firebase Storage
+    if (storage) {
+      try {
+        const storageRef = ref(storage, storagePath);
+        const uint8 = new Uint8Array(arrayBuffer);
+        const snapshot = await uploadBytes(storageRef, uint8, { contentType: mimeType });
+        const downloadUrl = await getDownloadURL(snapshot.ref);
+
+        return NextResponse.json({
+          success: true,
+          url: downloadUrl,
+          provider: "firebase-storage",
+          path: storagePath,
+          size: file.size,
+          mimeType,
+        });
+      } catch (storageErr) {
+        console.warn(
+          "Notice: Firebase Storage upload fallback (bucket may require console activation):",
+          storageErr
+        );
       }
     }
 
